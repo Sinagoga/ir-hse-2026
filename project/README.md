@@ -15,36 +15,43 @@ cd project
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+pip install kaggle
 ```
-
-Создайте папку `data/raw` и распакуйте в неё `vkmarco-docs.tsv`, `vkmarco-doceval-queries.tsv` и `objects.csv`. Корпус занимает 16,8 ГБ на диске. [Данные соревнования](https://www.kaggle.com/competitions/search-project-vk-ir-hse-fall-2026/data)
 
 ## Обучение и сабмишн
 
+### 1. Проекция E5 на ДЗ2 и финальный CatBoost
+
 ```bash
-# Скачать и распаковать данные ДЗ2 для обучения проекции E5
+# Скачать данные проекта и ДЗ2
+mkdir -p data/raw data/hw2
+kaggle competitions download -c search-project-vk-ir-hse-fall-2026 -p data/raw
+unzip data/raw/search-project-vk-ir-hse-fall-2026.zip -d data/raw
 kaggle competitions download -c text-ranking-homework-vk-ir-hse-fall-2026 -p data/hw2
 unzip data/hw2/text-ranking-homework-vk-ir-hse-fall-2026.zip -d data/hw2
 
-# Обучить CatBoost с проекцией E5 по рецепту ДЗ4
+# Обучить проекцию E5 на ДЗ2, затем CatBoost на данных проекта
 python solution.py data/raw --train-catboost --hw2-data data/hw2
 
-# Дообучить E5 на данных проекта
-python solution.py data/raw --finetune-e5
-
-# Воспроизвести финальный сабмишн
+# Создать финальный сабмишн
 python solution.py data/raw --submission_file=submission.csv
-
-# Обучить E5 и CatBoost на данных проекта
-python solution.py data/raw --train-catboost
 ```
 
-Для быстрой проверки на CPU достаточно тестовых запросов, `objects.csv` и готовых признаков из репозитория:
+### 2. Проекция E5 и CatBoost на данных проекта
 
 ```bash
-python solution.py data/raw --test-features references/test_features.pqt --submission_file=submission.csv
-cmp submission.csv submissions/5_ltr_passage_e5.csv
+# Скачать данные проекта
+mkdir -p data/raw
+kaggle competitions download -c search-project-vk-ir-hse-fall-2026 -p data/raw
+unzip data/raw/search-project-vk-ir-hse-fall-2026.zip -d data/raw
+
+# Обучить проекцию E5 и CatBoost
+python solution.py data/raw --train-catboost
+
+# Создать сабмишн с новой моделью
+python solution.py data/raw --ranker catboost-new --submission_file=submission_new.csv
 ```
+
 
 ## Время и память
 
@@ -52,6 +59,7 @@ cmp submission.csv submissions/5_ltr_passage_e5.csv
 
 | Этап | Время | Пиковая память |
 |---|---:|---:|
+| Формирование признаков | около 1 ч 30 мин | не измерялась |
 | Обучение CatBoost на готовых признаках | около 13 с, включая подбор числа деревьев | не измерялась |
 | Дообучение E5 на MPS | около 3 ч за 2 эпохи с валидацией | не измерялась |
 | Финальный сабмишн с расчётом признаков на MPS | 10 мин 40 с | 2,17 ГиБ (memory footprint) |
